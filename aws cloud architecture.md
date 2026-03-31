@@ -53,8 +53,8 @@ Most architectures rely on these primary service categories:
 
 # Reference Architecture (Web Application)
 
----
 graph TD
+---
     User((User)) --> Route53[Route 53: DNS]
     Route53 --> CF[CloudFront: CDN / Cache]
     CF --> ALB[Application Load Balancer]
@@ -281,39 +281,39 @@ It allows you to run containers without having to manage the underlying EC2 inst
 
 * Define the Task (The "Blueprint")
 ---
-resource "aws_ecs_task_definition" "app" {
-  family                   = "my-fargate-app"
-  network_mode             = "awsvpc"
-  requires_compatibilities = ["FARGATE"]
-  cpu                      = "256" # 0.25 vCPU
-  memory                   = "512" # 0.5 GB
+	resource "aws_ecs_task_definition" "app" {
+		family                   = "my-fargate-app"
+		network_mode             = "awsvpc"
+		requires_compatibilities = ["FARGATE"]
+		cpu                      = "256" # 0.25 vCPU
+		memory                   = "512" # 0.5 GB
 
-  container_definitions = jsonencode([{
-    name  = "web-app"
-    image = "nginx:latest" # You would replace this with your ECR URL
-    portMappings = [{
-      containerPort = 80
-      hostPort      = 80
-    }]
-  }])
-}
+		container_definitions = jsonencode([{
+			name  = "web-app"
+			image = "nginx:latest" # You would replace this with your ECR URL
+			portMappings = [{
+			containerPort = 80
+			hostPort      = 80
+			}]
+		}])
+	}
 ---
 
 * Define the Service (The "Runner")
 ---
-resource "aws_ecs_service" "main" {
-  name            = "fargate-service"
-  cluster         = aws_ecs_cluster.main.id
-  task_definition = aws_ecs_task_definition.app.arn
-  desired_count   = 2
-  launch_type     = "FARGATE"
+	resource "aws_ecs_service" "main" {
+		name            = "fargate-service"
+		cluster         = aws_ecs_cluster.main.id
+		task_definition = aws_ecs_task_definition.app.arn
+		desired_count   = 2
+		launch_type     = "FARGATE"
 
-  network_configuration {
-    subnets          = ["subnet-xxxxxx"]
-    assign_public_ip = true
-    security_groups  = ["sg-xxxxxx"]
-  }
-}
+		network_configuration {
+			subnets          = ["subnet-xxxxxx"]
+			assign_public_ip = true
+			security_groups  = ["sg-xxxxxx"]
+		}
+	}
 ---
 
 2. CloudFormation (YAML)
@@ -321,43 +321,43 @@ resource "aws_ecs_service" "main" {
 * CFN is the native AWS "Infrastructure as Code" service. 
 	* It is more verbose but requires no external state management.
 ---
-Resources:
-  # Define the Task
-  MyFargateTask:
-    Type: AWS::ECS::TaskDefinition
-    Properties:
-      Family: my-fargate-app
-      NetworkMode: awsvpc
-      RequiresCompatibilities:
-        - FARGATE
-      Cpu: "256"
-      Memory: "512"
-      ContainerDefinitions:
-        - Name: web-app
-          Image: nginx:latest
-          PortMappings:
-            - ContainerPort: 80
+	Resources:
+	# Define the Task
+	MyFargateTask:
+		Type: AWS::ECS::TaskDefinition
+		Properties:
+		Family: my-fargate-app
+		NetworkMode: awsvpc
+		RequiresCompatibilities:
+			- FARGATE
+		Cpu: "256"
+		Memory: "512"
+		ContainerDefinitions:
+			- Name: web-app
+			Image: nginx:latest
+			PortMappings:
+				- ContainerPort: 80
 
-  # Define the Service
-  MyFargateService:
-    Type: AWS::ECS::Service
-    Properties:
-      ServiceName: fargate-service
-      Cluster: !Ref MyECSCluster
-      TaskDefinition: !Ref MyFargateTask
-      DesiredCount: 2
-      LaunchType: FARGATE
-      NetworkConfiguration:
-        AwsvpcConfiguration:
-          AssignPublicIp: ENABLED
-          Subnets:
-            - subnet-xxxxxx
-          SecurityGroups:
-            - sg-xxxxxx
+	# Define the Service
+	MyFargateService:
+		Type: AWS::ECS::Service
+		Properties:
+		ServiceName: fargate-service
+		Cluster: !Ref MyECSCluster
+		TaskDefinition: !Ref MyFargateTask
+		DesiredCount: 2
+		LaunchType: FARGATE
+		NetworkConfiguration:
+			AwsvpcConfiguration:
+			AssignPublicIp: ENABLED
+			Subnets:
+				- subnet-xxxxxx
+			SecurityGroups:
+				- sg-xxxxxx
 ---
 
 Key Differences in Implementation:
----
+--
 * Networking: 
 	* In Fargate, you must use ***awsvpc*** network mode. 
 	* This means your aws_ecs_service definition must explicitly include network_configuration (subnets and security groups).
@@ -390,49 +390,49 @@ The AWS CDK
 
 	* 1. Create the Load Balancer
 	---
-	resource "aws_lb" "main" {
-	  name               = "fargate-alb"
-	  load_balancer_type = "application"
-	  subnets            = ["subnet-abc", "subnet-def"] # Must be Public Subnets
-	  security_groups    = ["sg-alb-id"]
-	}
+		resource "aws_lb" "main" {
+			name               = "fargate-alb"
+			load_balancer_type = "application"
+			subnets            = ["subnet-abc", "subnet-def"] # Must be Public Subnets
+			security_groups    = ["sg-alb-id"]
+		}
 	---
 
 	* 2. Create the Target Group (where traffic goes)
 	---
-	resource "aws_lb_target_group" "app" {
-	  name        = "fargate-tg"
-	  port        = 80
-	  protocol    = "HTTP"
-	  vpc_id      = "vpc-123"
-	  target_type = "ip" # MANDATORY for Fargate
-	}
+		resource "aws_lb_target_group" "app" {
+			name        = "fargate-tg"
+			port        = 80
+			protocol    = "HTTP"
+			vpc_id      = "vpc-123"
+			target_type = "ip" # MANDATORY for Fargate
+		}
 	---
 	
 	* 3. Create the Listener
 	---
-	resource "aws_lb_listener" "front_end" {
-	  load_balancer_arn = aws_lb.main.arn
-	  port              = "80"
-	  protocol          = "HTTP"
+		resource "aws_lb_listener" "front_end" {
+			load_balancer_arn = aws_lb.main.arn
+			port              = "80"
+			protocol          = "HTTP"
 
-	  default_action {
-		type             = "forward"
-		target_group_arn = aws_lb_target_group.app.arn
-	  }
-	}
+			default_action {
+				type             = "forward"
+				target_group_arn = aws_lb_target_group.app.arn
+			}
+		}
 	---
 
 	* 4. Update the ECS Service to use the ALB
 	---
-	resource "aws_ecs_service" "main" {
-	  # ... (other config)
-	  load_balancer {
-		target_group_arn = aws_lb_target_group.app.arn
-		container_name   = "web-app"
-		container_port   = 80
-	  }
-	}
+		resource "aws_ecs_service" "main" {
+			# ... (other config)
+			load_balancer {
+				target_group_arn = aws_lb_target_group.app.arn
+				container_name   = "web-app"
+				container_port   = 80
+			}
+		}
 	---
 
 
@@ -440,44 +440,44 @@ The AWS CDK
 --
 * In CloudFormation, the logic is identical but more explicit in its resource definitions.
 ---
-Resources:
-  # 1. The Load Balancer
-  PublicALB:
-    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
-    Properties:
-      Subnets: [subnet-abc, subnet-def]
-      SecurityGroups: [sg-alb-id]
+	Resources:
+	# 1. The Load Balancer
+	PublicALB:
+		Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+		Properties:
+		Subnets: [subnet-abc, subnet-def]
+		SecurityGroups: [sg-alb-id]
 
-  # 2. The Target Group
-  ALBTargetGroup:
-    Type: AWS::ElasticLoadBalancingV2::TargetGroup
-    Properties:
-      VpcId: vpc-123
-      Port: 80
-      Protocol: HTTP
-      TargetType: ip # MANDATORY for Fargate
-      HealthCheckPath: /
+	# 2. The Target Group
+	ALBTargetGroup:
+		Type: AWS::ElasticLoadBalancingV2::TargetGroup
+		Properties:
+		VpcId: vpc-123
+		Port: 80
+		Protocol: HTTP
+		TargetType: ip # MANDATORY for Fargate
+		HealthCheckPath: /
 
-  # 3. The Listener
-  ALBListener:
-    Type: AWS::ElasticLoadBalancingV2::Listener
-    Properties:
-      LoadBalancerArn: !Ref PublicALB
-      Port: 80
-      Protocol: HTTP
-      DefaultActions:
-        - Type: forward
-          TargetGroupArn: !Ref ALBTargetGroup
+	# 3. The Listener
+	ALBListener:
+		Type: AWS::ElasticLoadBalancingV2::Listener
+		Properties:
+		LoadBalancerArn: !Ref PublicALB
+		Port: 80
+		Protocol: HTTP
+		DefaultActions:
+			- Type: forward
+			TargetGroupArn: !Ref ALBTargetGroup
 
-  # 4. Link the Service to the Target Group
-  MyFargateService:
-    Type: AWS::ECS::Service
-    Properties:
-      # ... (other config)
-      LoadBalancers:
-        - ContainerName: web-app
-          ContainerPort: 80
-          TargetGroupArn: !Ref ALBTargetGroup
+	# 4. Link the Service to the Target Group
+	MyFargateService:
+		Type: AWS::ECS::Service
+		Properties:
+		# ... (other config)
+		LoadBalancers:
+			- ContainerName: web-app
+			ContainerPort: 80
+			TargetGroupArn: !Ref ALBTargetGroup
 ---
 
 Critical "Gotchas" for ALB + Fargate:
@@ -542,34 +542,35 @@ Critical "Gotchas" for ALB + Fargate:
 
 4. Terraform Example (Standard Queue)
 --
-# 1. Create the SQS Queue
+* 1. Create the SQS Queue
 ---
-resource "aws_sqs_queue" "order_queue" {
-  name                      = "customer-orders"
-  delay_seconds             = 0
-  max_message_size          = 262144 # 256 KB
-  message_retention_seconds = 86400  # 1 day
-  receive_wait_time_seconds = 10     # Long Polling
-}
+	resource "aws_sqs_queue" "order_queue" {
+		name                      = "customer-orders"
+		delay_seconds             = 0
+		max_message_size          = 262144 # 256 KB
+		message_retention_seconds = 86400  # 1 day
+		receive_wait_time_seconds = 10     # Long Polling
+	}
 ---
 
-# 2. (Optional) Create a Dead Letter Queue
+* 2. (Optional) Create a Dead Letter Queue
 ---
-resource "aws_sqs_queue" "order_queue_dlq" {
-  name = "customer-orders-dlq"
-}
+	resource "aws_sqs_queue" "order_queue_dlq" {
+		name = "customer-orders-dlq"
+	}
 ---
 
 5. CloudFormation Example (FIFO Queue)
+--
 ---
-Resources:
-  MyFifoQueue:
-    Type: AWS::SQS::Queue
-    Properties:
-      QueueName: "critical-transactions.fifo" # Must end in .fifo
-      FifoQueue: true
-      ContentBasedDeduplication: true
-      VisibilityTimeout: 60
+	Resources:
+		MyFifoQueue:
+			Type: AWS::SQS::Queue
+			Properties:
+				QueueName: "critical-transactions.fifo" # Must end in .fifo
+				FifoQueue: true
+				ContentBasedDeduplication: true
+				VisibilityTimeout: 60
 ---
 
 Long Polling
@@ -595,32 +596,32 @@ Long Polling
 	* the IAM Role (to allow Lambda to read from SQS), and 
 	* the event_source_mapping.
 
-# 1. The Lambda Function
+* 1. The Lambda Function
 ---
-resource "aws_lambda_function" "processor" {
-  filename      = "function.zip"
-  function_name = "sqs_processor"
-  role          = aws_iam_role.lambda_role.arn
-  handler       = "index.handler"
-  runtime       = "nodejs18.x"
-}
----
-
-# 2. IAM Policy to allow Lambda to "talk" to SQS
----
-resource "aws_iam_role_policy_attachment" "lambda_sqs_role" {
-  role       = aws_iam_role.lambda_role.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaSQSQueueExecutionRole"
-}
+	resource "aws_lambda_function" "processor" {
+		filename      = "function.zip"
+		function_name = "sqs_processor"
+		role          = aws_iam_role.lambda_role.arn
+		handler       = "index.handler"
+		runtime       = "nodejs18.x"
+	}
 ---
 
-# 3. The Trigger (Event Source Mapping)
+* 2. IAM Policy to allow Lambda to "talk" to SQS
 ---
-resource "aws_lambda_event_source_mapping" "sqs_trigger" {
-  event_source_arn = aws_sqs_queue.my_queue.arn
-  function_name    = aws_lambda_function.processor.arn
-  batch_size       = 10 # Process up to 10 messages at once
-}
+	resource "aws_iam_role_policy_attachment" "lambda_sqs_role" {
+		role       = aws_iam_role.lambda_role.name
+		policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaSQSQueueExecutionRole"
+	}
+---
+
+* 3. The Trigger (Event Source Mapping)
+---
+	resource "aws_lambda_event_source_mapping" "sqs_trigger" {
+		event_source_arn = aws_sqs_queue.my_queue.arn
+		function_name    = aws_lambda_function.processor.arn
+		batch_size       = 10 # Process up to 10 messages at once
+	}
 ---
 
 
@@ -629,26 +630,26 @@ resource "aws_lambda_event_source_mapping" "sqs_trigger" {
 * CloudFormation uses the AWS::Lambda::EventSourceMapping resource to link the two.
 
 ---
-Resources:
-  # 1. The Trigger
-  SQSEventSourceMapping:
-    Type: AWS::Lambda::EventSourceMapping
-    Properties:
-      BatchSize: 10
-      EventSourceArn: !GetAtt MyQueue.Arn
-      FunctionName: !Ref MyProcessorFunction
-      Enabled: true
+	Resources:
+	# 1. The Trigger
+	SQSEventSourceMapping:
+		Type: AWS::Lambda::EventSourceMapping
+		Properties:
+			BatchSize: 10
+			EventSourceArn: !GetAtt MyQueue.Arn
+			FunctionName: !Ref MyProcessorFunction
+			Enabled: true
 
-  # 2. The Processor Function
-  MyProcessorFunction:
-    Type: AWS::Lambda::Function
-    Properties:
-      Handler: index.handler
-      Role: !GetAtt LambdaExecutionRole.Arn
-      Code:
-        S3Bucket: my-code-bucket
-        S3Key: function.zip
-      Runtime: nodejs18.x
+	# 2. The Processor Function
+	MyProcessorFunction:
+		Type: AWS::Lambda::Function
+		Properties:
+			Handler: index.handler
+			Role: !GetAtt LambdaExecutionRole.Arn
+			Code:
+					S3Bucket: my-code-bucket
+					S3Key: function.zip
+			Runtime: nodejs18.x
 ---
 
 
@@ -676,13 +677,13 @@ The Code Inside (Node.js Example)
 --
 * The event object will contain an array of Records.
 ---
-exports.handler = async (event) => {
-    for (const record of event.Records) {
-        const body = JSON.parse(record.body);
-        console.log("Processing message:", body);
-        // Your logic here
-    }
-};
+	exports.handler = async (event) => {
+		for (const record of event.Records) {
+				const body = JSON.parse(record.body);
+				console.log("Processing message:", body);
+				// Your logic here
+		}
+	};
 ---
 
 # SQS & SNS: the Fan-out pattern
@@ -708,15 +709,15 @@ exports.handler = async (event) => {
 
 2. Architecture Diagram
 ---
-graph LR
-    App[Producer App] --> SNS((SNS Topic))
-    SNS --> SQS1[(SQS: Inventory)]
-    SNS --> SQS2[(SQS: Shipping)]
-    SNS --> SQS3[(SQS: Analytics)]
-    
-    SQS1 --> L1[Lambda 1]
-    SQS2 --> L2[Lambda 2]
-    SQS3 --> L3[Lambda 3]
+	graph LR
+		App[Producer App] --> SNS((SNS Topic))
+		SNS --> SQS1[(SQS: Inventory)]
+		SNS --> SQS2[(SQS: Shipping)]
+		SNS --> SQS3[(SQS: Analytics)]
+		
+		SQS1 --> L1[Lambda 1]
+		SQS2 --> L2[Lambda 2]
+		SQS3 --> L3[Lambda 3]
 ---
 
 3. Terraform Implementation (HCL)
@@ -727,72 +728,72 @@ graph LR
 	* an SNS Subscription. 
 * Crucially, you must give SNS permission to write to SQS.
 ---
-# 1. Create the SNS Topic
-resource "aws_sns_topic" "order_updates" {
-  name = "order-updates-topic"
-}
+	# 1. Create the SNS Topic
+	resource "aws_sns_topic" "order_updates" {
+		name = "order-updates-topic"
+	}
 
-# 2. Create the SQS Queue
-resource "aws_sqs_queue" "shipping_queue" {
-  name = "shipping-service-queue"
-}
+	# 2. Create the SQS Queue
+	resource "aws_sqs_queue" "shipping_queue" {
+		name = "shipping-service-queue"
+	}
 
-# 3. Subscribe the SQS Queue to the SNS Topic (The Fan-out)
-resource "aws_sns_topic_subscription" "shipping_subscription" {
-  topic_arn = aws_sns_topic.order_updates.arn
-  protocol  = "sqs"
-  endpoint  = aws_sqs_queue.shipping_queue.arn
-}
+	# 3. Subscribe the SQS Queue to the SNS Topic (The Fan-out)
+	resource "aws_sns_topic_subscription" "shipping_subscription" {
+		topic_arn = aws_sns_topic.order_updates.arn
+		protocol  = "sqs"
+		endpoint  = aws_sqs_queue.shipping_queue.arn
+	}
 
-# 4. REQUIRED: Allow SNS to send messages to this SQS Queue
-resource "aws_sqs_queue_policy" "sns_to_sqs" {
-  queue_url = aws_sqs_queue.shipping_queue.id
-  policy = jsonencode({
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { Service = "sns.amazonaws.com" }
-      Action    = "sqs:SendMessage"
-      Resource  = aws_sqs_queue.shipping_queue.arn
-      Condition = {
-        ArnEquals = { "aws:SourceArn" = aws_sns_topic.order_updates.arn }
-      }
-    }]
-  })
-}
+	# 4. REQUIRED: Allow SNS to send messages to this SQS Queue
+	resource "aws_sqs_queue_policy" "sns_to_sqs" {
+		queue_url = aws_sqs_queue.shipping_queue.id
+		policy = jsonencode({
+			Statement = [{
+			Effect    = "Allow"
+			Principal = { Service = "sns.amazonaws.com" }
+			Action    = "sqs:SendMessage"
+			Resource  = aws_sqs_queue.shipping_queue.arn
+			Condition = {
+				ArnEquals = { "aws:SourceArn" = aws_sns_topic.order_updates.arn }
+			}
+			}]
+		})
+	}
 ---
 
 4. CloudFormation Implementation (YAML)
 ---
-Resources:
-  # 1. The Topic
-  OrderTopic:
-    Type: AWS::SNS::Topic
-    Properties:
-      TopicName: "order-updates-topic"
+	Resources:
+	# 1. The Topic
+	OrderTopic:
+		Type: AWS::SNS::Topic
+		Properties:
+			TopicName: "order-updates-topic"
 
-  # 2. The Subscription
-  ShippingSubscription:
-    Type: AWS::SNS::Subscription
-    Properties:
-      TopicArn: !Ref OrderTopic
-      Protocol: sqs
-      Endpoint: !GetAtt ShippingQueue.Arn
+	# 2. The Subscription
+	ShippingSubscription:
+		Type: AWS::SNS::Subscription
+		Properties:
+			TopicArn: !Ref OrderTopic
+			Protocol: sqs
+			Endpoint: !GetAtt ShippingQueue.Arn
 
-  # 3. The Queue Policy (Crucial for SNS access)
-  SQSQueuePolicy:
-    Type: AWS::SQS::QueuePolicy
-    Properties:
-      Queues: [!Ref ShippingQueue]
-      PolicyDocument:
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: "sns.amazonaws.com"
-            Action: "sqs:SendMessage"
-            Resource: !GetAtt ShippingQueue.Arn
-            Condition:
-              ArnEquals:
-                aws:SourceArn: !Ref OrderTopic
+	# 3. The Queue Policy (Crucial for SNS access)
+	SQSQueuePolicy:
+		Type: AWS::SQS::QueuePolicy
+		Properties:
+		Queues: [!Ref ShippingQueue]
+		PolicyDocument:
+			Statement:
+			- Effect: Allow
+				Principal:
+				Service: "sns.amazonaws.com"
+				Action: "sqs:SendMessage"
+				Resource: !GetAtt ShippingQueue.Arn
+				Condition:
+				ArnEquals:
+					aws:SourceArn: !Ref OrderTopic
 ---
 
 5. Key Concepts to Master
@@ -821,19 +822,19 @@ Resources:
 	* you define the CPU/Memory for the container and let AWS handle the rest.
 * Terraform Snippet:
 ---
-resource "aws_ecs_service" "fargate_app" {
-  name            = "my-fargate-service"
-  cluster         = aws_ecs_cluster.main.id
-  task_definition = aws_ecs_task_definition.app.arn
-  desired_count   = 2
-  launch_type     = "FARGATE" # Key distinction
+	resource "aws_ecs_service" "fargate_app" {
+		name            = "my-fargate-service"
+		cluster         = aws_ecs_cluster.main.id
+		task_definition = aws_ecs_task_definition.app.arn
+		desired_count   = 2
+		launch_type     = "FARGATE" # Key distinction
 
-  network_configuration {
-    subnets          = ["subnet-12345"]
-    assign_public_ip = true
-    security_groups  = ["sg-app-id"]
-  }
-}
+		network_configuration {
+				subnets          = ["subnet-12345"]
+				assign_public_ip = true
+				security_groups  = ["sg-app-id"]
+		}
+	}
 ---
 
 2. ECS with EC2 (Managed Infrastructure)
@@ -844,16 +845,16 @@ resource "aws_ecs_service" "fargate_app" {
 
 * Terraform Snippet:
 ---
-resource "aws_ecs_service" "ec2_app" {
-  name            = "my-ec2-service"
-  cluster         = aws_ecs_cluster.main.id
-  task_definition = aws_ecs_task_definition.app.arn
-  desired_count   = 2
-  launch_type     = "EC2" # Uses your existing EC2 cluster capacity
+	resource "aws_ecs_service" "ec2_app" {
+		name            = "my-ec2-service"
+		cluster         = aws_ecs_cluster.main.id
+		task_definition = aws_ecs_task_definition.app.arn
+		desired_count   = 2
+		launch_type     = "EC2" # Uses your existing EC2 cluster capacity
 
-  # Note: Network configuration is optional here if using 'bridge' mode, 
-  # but 'awsvpc' mode is still recommended.
-}
+		# Note: Network configuration is optional here if using 'bridge' mode, 
+		# but 'awsvpc' mode is still recommended.
+	}
 ---
 
 * Key Difference: You pay for the EC2 instance regardless of whether it's 10% or 90% full. 
@@ -867,34 +868,34 @@ resource "aws_ecs_service" "ec2_app" {
 
 * Kubernetes Manifest (YAML):
 ---
-apiVersion: apps/v1kind: Deploymentmetadata:
-  name: my-eks-appspec:
-  replicas: 2
-  selector:
-    matchLabels:
-      app: web
-  template:
-    metadata:
-      labels:
-        app: web
-    spec:
-      containers:
-      - name: node-api
-        image: ://1234567890.dkr.ecr.us-east-1.amazonaws.com
-        ports:
-        - containerPort: 80
-        resources:
-          requests:
-            cpu: "256m"
-            memory: "512Mi"
-    apiVersion: v1kind: Servicemetadata:
-  name: my-eks-servicespec:
-  type: LoadBalancer # Automatically creates an AWS NLB/ALB
-  ports:
-  - port: 80
-    targetPort: 80
-  selector:
-    app: web
+	apiVersion: apps/v1kind: Deploymentmetadata:
+	name: my-eks-appspec:
+	replicas: 2
+	selector:
+		matchLabels:
+			app: web
+	template:
+		metadata:
+		labels:
+			app: web
+		spec:
+		containers:
+		- name: node-api
+			image: ://1234567890.dkr.ecr.us-east-1.amazonaws.com
+			ports:
+			- containerPort: 80
+			resources:
+			requests:
+				cpu: "256m"
+				memory: "512Mi"
+		apiVersion: v1kind: Servicemetadata:
+	name: my-eks-servicespec:
+	type: LoadBalancer # Automatically creates an AWS NLB/ALB
+	ports:
+	- port: 80
+		targetPort: 80
+	selector:
+		app: web
 ---
 
 
